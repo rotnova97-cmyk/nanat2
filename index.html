@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Битва Наречий: Перетягивание каната</title>
+    <style>
+        body {
+            margin: 0; font-family: 'Comic Sans MS', 'Arial', sans-serif;
+            display: flex; height: 100vh; text-align: center; overflow: hidden;
+            background-color: #f0f8ff;
+        }
+        
+        #startScreen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(240, 248, 255, 0.95); z-index: 100;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+        }
+        
+        .column { 
+            flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 20px;
+            transition: all 0.5s ease;
+        }
+        .team1 { background: linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%); border-right: 5px dashed #fff; }
+        .center { background: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%); flex: 1.5; }
+        .team2 { background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 99%, #fecfef 100%); border-left: 5px dashed #fff; }
+
+        h1 { font-size: 2.2em; margin-bottom: 10px; color: #333; text-shadow: 2px 2px 4px rgba(0,0,0,0.1); }
+        .score { font-size: 3.5em; font-weight: bold; color: #fff; background: rgba(0,0,0,0.2); border-radius: 15px; padding: 10px 30px; margin: 15px 0; }
+
+        .btn-start { 
+            font-size: 2em; padding: 20px 50px; border: none; border-radius: 25px; cursor: pointer;
+            box-shadow: 0 8px 15px rgba(0,0,0,0.2); font-weight: bold;
+            background-color: #f6d365; color: #333; animation: pulse 1.5s infinite; 
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        .timer { font-size: 4em; font-weight: bold; color: #ff5722; margin: 5px 0; min-height: 1.2em; transition: color 0.3s; }
+        
+        #turnIndicator {
+            font-size: 1.5em; font-weight: bold; margin-bottom: 5px; padding: 10px 20px; border-radius: 20px;
+            background: #fff; box-shadow: 0 4px 10px rgba(0,0,0,0.1); transition: all 0.3s;
+        }
+
+        .question-box {
+            background: white; padding: 20px; border-radius: 30px; box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            width: 90%; min-height: 250px; display: flex; flex-direction: column; justify-content: center; align-items: center;
+        }
+
+        .options-box { display: flex; flex-direction: column; gap: 10px; width: 100%; margin-top: 15px; }
+        
+        .option {
+            background-color: #f8f9fa; border: 2px solid #dee2e6; padding: 12px; border-radius: 15px;
+            font-size: 1.1em; text-align: left; transition: all 0.2s; cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+        .option:hover { background-color: #e2e6ea; transform: translateX(5px); border-color: #adb5bd; }
+        
+        .option.correct { background-color: #d4edda; border-color: #28a745; color: #155724; font-weight: bold; transform: scale(1.02); }
+        .option.wrong { background-color: #f8d7da; border-color: #dc3545; color: #721c24; text-decoration: line-through; }
+
+        .rope-container {
+            width: 100%; height: 40px; background-color: #8D6E63; border-radius: 20px;
+            position: relative; margin: 15px 0; box-shadow: inset 0 5px 10px rgba(0,0,0,0.5);
+        }
+        .knot {
+            font-size: 4em; position: absolute; top: -25px; left: 50%;
+            transform: translateX(-50%); transition: left 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        #statusMsg { font-size: 1.2em; color: #666; margin-top: 10px; height: 1.5em; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div id="startScreen">
+        <h1 style="font-size: 3em; margin-bottom: 30px;">Готовы к игре?</h1>
+        <p style="font-size: 1.5em; color: #555; margin-bottom: 30px;">Всего 20 вопросов (по 10 каждой команде)</p>
+        <button class="btn-start" onclick="startGame()">▶️ НАЧАТЬ ИГРУ</button>
+    </div>
+
+    <div class="column team1" id="col1">
+        <h1>🥶 СИНИЕ</h1>
+        <div class="score" id="score1">0</div>
+    </div>
+
+    <div class="column center">
+        <h2 style="margin: 0; color: #555; font-size: 1.2em;">🪢 ПЕРЕТЯГИВАНИЕ КАНАТА 🪢</h2>
+        <div class="rope-container">
+            <div class="knot" id="knot">🪢</div>
+        </div>
+
+        <div id="turnIndicator">Ожидание начала...</div>
+        <div class="timer" id="timerDisplay">30</div>
+        
+        <div class="question-box">
+            <div id="questionText" style="font-size: 1.4em; font-weight: bold;">Вопрос появится здесь</div>
+            <div class="options-box" id="optionsBox"></div>
+        </div>
+        <div id="statusMsg"></div>
+    </div>
+
+    <div class="column team2" id="col2">
+        <h1>🔥 КРАСНЫЕ</h1>
+        <div class="score" id="score2">0</div>
+    </div>
+
+    <script>
+        // ГЕНЕРАТОР ЗВУКОВ
+        let audioCtx;
+        function initAudio() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function playTone(freq, type, duration, vol = 0.1) {
+            if (!audioCtx) return;
+            let osc = audioCtx.createOscillator();
+            let gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(); osc.stop(audioCtx.currentTime + duration);
+        }
+
+        function playCorrectSound() {
+            playTone(523.25, 'sine', 0.1, 0.2); 
+            setTimeout(() => playTone(659.25, 'sine', 0.3, 0.2), 100); 
+        }
+        
+        function playWrongSound() {
+            playTone(250, 'sawtooth', 0.2, 0.1);
+            setTimeout(() => playTone(200, 'sawtooth', 0.3, 0.1), 200);
+        }
+
+        function playTimeoutSound() { playTone(300, 'square', 0.5, 0.1); }
+        function playTickSound() { playTone(800, 'square', 0.05, 0.03); }
+
+        function playWinSound() {
+            playTone(523.25, 'sine', 0.2, 0.2);
+            setTimeout(() => playTone(659.25, 'sine', 0.2, 0.2), 200);
+            setTimeout(() => playTone(783.99, 'sine', 0.2, 0.2), 400);
+            setTimeout(() => playTone(1046.50, 'sine', 0.6, 0.2), 600);
+        }
+
+        // БАЗА ВОПРОСОВ - ТЕПЕРЬ ИХ 20!
+        const questions = [
+            { q: "Найдите простую сравнительную степень наречия «БЫСТРО»:", options: ["А) Более быстро", "Б) Быстрее", "В) Быстрее всех"], correct: 1 },
+            { q: "Выберите превосходную степень наречия «ХОРОШО»:", options: ["А) Лучше", "Б) Хорошее", "В) Лучше всего"], correct: 2 },
+            { q: "Как правильно звучит сравнение от наречия «ВЫСОКО»?", options: ["А) Выше", "Б) Высочее", "В) Более высоко"], correct: 0 },
+            { q: "Какое из наречий стоит в составной сравнительной степени?", options: ["А) Глубже", "Б) Более громко", "В) Тоньше"], correct: 1 },
+            { q: "Простая сравнительная степень от наречия «ГЛУБОКО»:", options: ["А) Глубее", "Б) Глубже", "В) Глубоко-глубоко"], correct: 1 },
+            { q: "Выберите простую сравнительную степень от «ТОНКО»:", options: ["А) Тоньше", "Б) Тончайше", "В) Более тонко"], correct: 0 },
+            { q: "Найдите сравнительную степень от наречия «ДАЛЕКО»:", options: ["А) Дальнее", "Б) Далее", "В) Дальше"], correct: 2 },
+            { q: "Составная превосходная степень от наречия «СТРОГО»:", options: ["А) Строже", "Б) Строже всех", "В) Самый строгий"], correct: 1 },
+            { q: "Какая форма верна для наречия «ЖАРКО»?", options: ["А) Жарче", "Б) Жарчее", "В) Более жарче"], correct: 0 },
+            { q: "Сравнительная степень от наречия «ПЛОХО» — это:", options: ["А) Плоше", "Б) Плохее", "В) Хуже"], correct: 2 },
+            
+            // Новые 10 вопросов
+            { q: "Простая сравнительная степень от наречия «МЯГКО»:", options: ["А) Мягче", "Б) Мягчее", "В) Более мягко"], correct: 0 },
+            { q: "Выберите составную сравнительную степень наречия «ВЕСЕЛО»:", options: ["А) Веселее", "Б) Менее весело", "В) Веселее всех"], correct: 1 },
+            { q: "Найдите простую сравнительную степень наречия «ЯРКО»:", options: ["А) Ярче", "Б) Ярчее", "В) Более ярко"], correct: 0 },
+            { q: "Как правильно звучит сравнение от наречия «ШИРОКО»?", options: ["А) Широкее", "Б) Шире", "В) Более широко"], correct: 1 },
+            { q: "Выберите превосходную степень наречия «КРАСИВО»:", options: ["А) Красивее", "Б) Более красиво", "В) Красивее всех"], correct: 2 },
+            { q: "Простая сравнительная степень от наречия «БЛИЗКО» — это:", options: ["А) Ближе", "Б) Ближее", "В) Более близко"], correct: 0 },
+            { q: "Образуйте простую сравнительную степень от «ПОЗДНО»:", options: ["А) Позднее (позже)", "Б) Более поздно", "В) Позднее всех"], correct: 0 },
+            { q: "Найдите сравнительную степень от наречия «РАНО»:", options: ["А) Раннее", "Б) Раньше", "В) Ранее всех"], correct: 1 },
+            { q: "Сравнительная степень от наречия «МНОГО»:", options: ["А) Множе", "Б) Более много", "В) Больше"], correct: 2 },
+            { q: "Какая форма верна для наречия «МАЛО»?", options: ["А) Меньше", "Б) Малее", "В) Более мало"], correct: 0 }
+        ];
+
+        let currentQIndex = -1;
+        let ropePosition = 50;
+        let score1 = 0; let score2 = 0;
+        let timerInterval; let timeLeft = 30;
+        let canAnswer = false;
+        let currentTurn = 1; // 1 - Синие, 2 - Красные
+
+        function startGame() {
+            initAudio();
+            document.getElementById('startScreen').style.display = 'none';
+            setTimeout(nextQuestion, 500);
+        }
+
+        function updateTurnUI() {
+            const ind = document.getElementById('turnIndicator');
+            const col1 = document.getElementById('col1');
+            const col2 = document.getElementById('col2');
+            
+            if (currentTurn === 1) {
+                ind.innerHTML = "👉 Отвечают СИНИЕ";
+                ind.style.color = "#0056b3";
+                col1.style.opacity = "1"; col1.style.transform = "scale(1.02)";
+                col2.style.opacity = "0.4"; col2.style.transform = "scale(0.98)";
+            } else {
+                ind.innerHTML = "Отвечают КРАСНЫЕ 👈";
+                ind.style.color = "#c82333";
+                col2.style.opacity = "1"; col2.style.transform = "scale(1.02)";
+                col1.style.opacity = "0.4"; col1.style.transform = "scale(0.98)";
+            }
+        }
+
+        function nextQuestion() {
+            currentQIndex++;
+            if (currentQIndex >= questions.length) { endGame(); return; }
+            
+            updateTurnUI();
+            canAnswer = true;
+            document.getElementById('statusMsg').innerText = "";
+            const q = questions[currentQIndex];
+            
+            document.getElementById('questionText').innerHTML = `Вопрос ${currentQIndex + 1}/${questions.length}:<br>${q.q}`;
+            let optionsHtml = "";
+            q.options.forEach((opt, i) => {
+                optionsHtml += `<div class="option" id="opt-${i}" onclick="checkAnswer(${i})">${opt}</div>`;
+            });
+            document.getElementById('optionsBox').innerHTML = optionsHtml;
+            
+            startTimer();
+        }
+
+        function startTimer() {
+            clearInterval(timerInterval);
+            timeLeft = 30;
+            updateTimerDisplay();
+            
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                updateTimerDisplay();
+                if (timeLeft <= 5 && timeLeft > 0) playTickSound(); 
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    handleTimeOut();
+                }
+            }, 1000);
+        }
+
+        function updateTimerDisplay() {
+            const display = document.getElementById('timerDisplay');
+            display.innerText = timeLeft;
+            display.style.color = timeLeft <= 5 ? "#ff0844" : "#ff5722";
+        }
+
+        function handleTimeOut() {
+            canAnswer = false;
+            playTimeoutSound();
+            document.getElementById('statusMsg').innerText = "⌛ Время вышло! Баллов нет.";
+            document.getElementById('statusMsg').style.color = "#dc3545";
+            highlightCorrectAnswer();
+            autoTransition();
+        }
+
+        function highlightCorrectAnswer() {
+            const correctIdx = questions[currentQIndex].correct;
+            document.getElementById(`opt-${correctIdx}`).classList.add('correct');
+        }
+
+        function checkAnswer(selectedIdx) {
+            if (!canAnswer) return;
+            canAnswer = false; 
+            clearInterval(timerInterval);
+            
+            const correctIdx = questions[currentQIndex].correct;
+            const optionsDivs = document.getElementById('optionsBox').children;
+            
+            if (selectedIdx === correctIdx) {
+                playCorrectSound();
+                optionsDivs[selectedIdx].classList.add('correct');
+                
+                if (currentTurn === 1) {
+                    score1++; ropePosition -= 5; // Смещение каната (сделали шаг чуть меньше, т.к. вопросов больше)
+                    document.getElementById('score1').innerText = score1;
+                    document.getElementById('statusMsg').innerHTML = "✅ ВЕРНО! Очко Синим!";
+                    document.getElementById('statusMsg').style.color = "#28a745";
+                } else {
+                    score2++; ropePosition += 5;
+                    document.getElementById('score2').innerText = score2;
+                    document.getElementById('statusMsg').innerHTML = "✅ ВЕРНО! Очко Красным!";
+                    document.getElementById('statusMsg').style.color = "#28a745";
+                }
+                document.getElementById('knot').style.left = ropePosition + '%';
+            } else {
+                playWrongSound();
+                optionsDivs[selectedIdx].classList.add('wrong');
+                optionsDivs[correctIdx].classList.add('correct'); 
+                document.getElementById('statusMsg').innerHTML = "❌ ОШИБКА! Балл не засчитан.";
+                document.getElementById('statusMsg').style.color = "#dc3545";
+            }
+            
+            // Если канат дотянули до самого края - досрочная победа!
+            if (ropePosition <= 10 || ropePosition >= 90) {
+                setTimeout(endGame, 1000);
+            } else {
+                autoTransition();
+            }
+        }
+
+        function autoTransition() {
+            setTimeout(() => {
+                currentTurn = currentTurn === 1 ? 2 : 1;
+                nextQuestion();
+            }, 3500);
+        }
+
+        function endGame() {
+            clearInterval(timerInterval);
+            playWinSound();
+            
+            document.getElementById('col1').style.opacity = "1";
+            document.getElementById('col2').style.opacity = "1";
+            document.getElementById('turnIndicator').style.display = "none";
+            
+            let winner = "НИЧЬЯ! Победила дружба! 🤝";
+            if (score1 > score2) winner = "ПЕРЕТЯНУЛИ СИНИЕ! 🥶";
+            if (score2 > score1) winner = "ПЕРЕТЯНУЛИ КРАСНЫЕ! 🔥";
+            
+            // Если досрочно перетянули канат
+            if (ropePosition <= 10) winner = "СИНИЕ ПЕРЕТЯНУЛИ КАНАТ ДОСРОЧНО! 🥶";
+            if (ropePosition >= 90) winner = "КРАСНЫЕ ПЕРЕТЯНУЛИ КАНАТ ДОСРОЧНО! 🔥";
+            
+            document.getElementById('questionText').innerHTML = `<span style="font-size: 1.5em; color: #333;">🎉 ИГРА ОКОНЧЕНА! 🎉<br><br>${winner}</span>`;
+            document.getElementById('optionsBox').innerHTML = `<br><span style="font-size: 1.2em; color: #555;">Итоговый счет:<br>Синие: ${score1} | Красные: ${score2}</span>`;
+            document.getElementById('timerDisplay').innerText = "🏁";
+            document.getElementById('statusMsg').innerText = "";
+        }
+    </script>
+</body>
+</html>
